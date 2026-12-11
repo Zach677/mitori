@@ -1103,6 +1103,7 @@ struct MainWindowViewTests {
                 onHeaderMouseUp: { _ in }
             )
         )
+        card.shouldReduceMotion = { false }
         window.contentView = card
         card.layoutSubtreeIfNeeded()
 
@@ -1136,6 +1137,10 @@ struct MainWindowViewTests {
         let surfaceLayer = try #require(card.subviews.first?.layer)
         let animKeys = surfaceLayer.animationKeys() ?? []
         #expect(animKeys.contains("transform"))
+
+        card.shouldReduceMotion = { true }
+        card.apply(config(flipped: false), animatedFlip: true)
+        #expect(!(surfaceLayer.animationKeys() ?? []).contains("transform"))
     }
 
     @Test

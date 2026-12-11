@@ -250,6 +250,9 @@ final class PassCardView: FlippedView {
 
     let accountID: String
     var callbacks: Callbacks
+    var shouldReduceMotion: () -> Bool = {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
 
     // Card visual chrome
     private let cardSurface = PassSurfaceBox(
@@ -479,7 +482,7 @@ final class PassCardView: FlippedView {
         frontBody.alphaValue = config.isFront ? 1.0 : (config.isHeld ? 0.92 : (config.showsRearBody ? 0.72 : 0))
         frontDivider.isHidden = !config.isFront
         frontFooter.isHidden = !config.isFront
-        if becameFront, window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if becameFront, window != nil, !shouldReduceMotion() {
             frontDivider.alphaValue = 0
             frontFooter.alphaValue = 0
             NSAnimationContext.runAnimationGroup { ctx in
@@ -838,7 +841,7 @@ final class PassCardView: FlippedView {
             self.headerStrip.layoutSubtreeIfNeeded()
         }
 
-        if animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if animated, !shouldReduceMotion() {
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.16
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -877,7 +880,7 @@ final class PassCardView: FlippedView {
             targetOffset = CGSize(width: 0, height: -2)
         }
 
-        let animateShadow = window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let animateShadow = window != nil && !shouldReduceMotion()
         CATransaction.begin()
         CATransaction.setDisableActions(!animateShadow)
         CATransaction.setAnimationDuration(0.20)
@@ -895,7 +898,7 @@ final class PassCardView: FlippedView {
         flipGeneration += 1
         let generation = flipGeneration
         guard animated,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              !shouldReduceMotion(),
               let cardLayer = cardSurface.layer
         else {
             CATransaction.begin()
@@ -968,7 +971,7 @@ final class PassCardView: FlippedView {
     }
 
     private func pulseHeroBalance() {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+        guard !shouldReduceMotion(),
               let labelLayer = heroBalanceLabel.layer
         else { return }
         let anim = CAKeyframeAnimation(keyPath: "transform.scale")
