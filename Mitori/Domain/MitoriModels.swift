@@ -92,8 +92,10 @@ struct StoredAccountMeta: Codable, Equatable, Identifiable, Sendable {
     var lastIssue: RefreshIssue?
     var nextEligibleRefreshAt: Date?
     var consecutiveFailureCount: Int
+    var isAutoRefreshEnabled: Bool? = nil
 
     var id: String { email.lowercased() }
+    var allowsAutoRefresh: Bool { isAutoRefreshEnabled ?? true }
     var displayName: String {
         let pieces = [firstName, lastName].filter { !$0.isEmpty }
         return pieces.isEmpty ? email : pieces.joined(separator: " ")

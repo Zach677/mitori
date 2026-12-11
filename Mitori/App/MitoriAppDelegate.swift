@@ -39,6 +39,12 @@ final class MitoriAppDelegate: NSObject, NSApplicationDelegate {
         nextFireDate: { [weak self] in
             self?.model.nextAutoRefreshDate()
         },
+        shouldRefreshOnWake: { [weak self] in
+            self?.settings.refreshOnWakeEnabled ?? true
+        },
+        wakeDeferralInterval: { [weak self] in
+            self?.settings.autoRefreshInterval ?? RefreshSettingsStore.defaultInterval
+        },
         onTick: { [weak self] in
             guard let self else { return }
             await self.model.autoRefreshTick()
@@ -110,7 +116,6 @@ final class MitoriAppDelegate: NSObject, NSApplicationDelegate {
         let appMenu = NSMenu(title: "Mitori")
         let about = NSMenuItem(title: "About Mitori", action: #selector(MenuBarController.openAbout), keyEquivalent: "")
         about.target = controller
-        about.identifier = NSUserInterfaceItemIdentifier("menu.about")
         appMenu.addItem(about)
         appMenu.addItem(.separator())
 

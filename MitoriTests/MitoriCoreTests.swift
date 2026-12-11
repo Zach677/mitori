@@ -33,6 +33,97 @@ struct AccountStoreTests {
         let remainingAccounts = try await store.deleteAccount(id: meta.id)
         #expect(remainingAccounts.isEmpty)
     }
+
+    @Test
+    func reordersAccountsAndPreservesOrderAcrossUpsert() async throws {
+        let tempDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDirectory) }
+        let store = AccountStore(baseDirectory: tempDirectory)
+
+        var first = StoredAccountMeta(account: sampleAccount(), deviceIdentifier: "A", probeBundleID: "")
+        first.email = "alpha@example.com"
+        first.appleID = "alpha@example.com"
+        var second = StoredAccountMeta(account: sampleAccount(), deviceIdentifier: "B", probeBundleID: "")
+        second.email = "beta@example.com"
+        second.appleID = "beta@example.com"
+        var third = StoredAccountMeta(account: sampleAccount(), deviceIdentifier: "C", probeBundleID: "")
+        third.email = "gamma@example.com"
+        third.appleID = "gamma@example.com"
+
+        _ = try await store.upsert(first)
+        _ = try await store.upsert(second)
+        _ = try await store.upsert(third)
+
+        let reordered = try await store.reorderAccounts(orderedIDs: [third.id, first.id])
+        #expect(reordered.map(\.id) == [third.id, first.id, second.id])
+
+        // Updating an existing account keeps its reordered slot instead of sorting alphabetically.
+        var updatedFirst = first
+        updatedFirst.firstName = "Updated"
+        let afterUpsert = try await store.upsert(updatedFirst)
+        #expect(afterUpsert.map(\.id) == [third.id, first.id, second.id])
+        #expect(try await store.loadAccounts().map(\.id) == [third.id, first.id, second.id])
+    }
+
+    @Test
+    @MainActor
+    func reorderAccountsHandlesCaseDuplicateEmailsWithoutCrashing() async throws {
+        let tempDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDirectory) }
+        try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
+
+        var upper = StoredAccountMeta(account: sampleAccount(), deviceIdentifier: "A", probeBundleID: "")
+        upper.email = "Alice@example.com"
+        upper.appleID = "Alice@example.com"
+        var lower = StoredAccountMeta(account: sampleAccount(), deviceIdentifier: "B", probeBundleID: "")
+        lower.email = "alice@example.com"
+        lower.appleID = "alice@example.com"
+        var other = StoredAccountMeta(account: sampleAccount(), deviceIdentifier: "C", probeBundleID: "")
+        other.email = "bob@example.com"
+        other.appleID = "bob@example.com"
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode([upper, lower, other])
+        let fileURL = tempDirectory.appendingPathComponent("accounts.json")
+        try data.write(to: fileURL, options: .atomic)
+
+        let store = AccountStore(baseDirectory: tempDirectory)
+        let reordered = try await store.reorderAccounts(orderedIDs: ["bob@example.com", "alice@example.com"])
+        #expect(reordered.map(\.id) == ["bob@example.com", "alice@example.com"])
+        #expect(reordered.last?.email == "Alice@example.com")
+
+        // Rewrite duplicate entries and verify MitoriModel + PassStackViewModel reorder without crashing.
+        try data.write(to: fileURL, options: .atomic)
+        let suiteName = "test.dup-reorder.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = RefreshSettingsStore(defaults: defaults)
+        let model = MitoriModel(
+            accountStore: store,
+            secretStore: SecretStore(backend: InMemorySecretBackend()),
+            sessionBridge: SessionBridgeStub(),
+            settings: settings
+        )
+        await model.loadAccountsIfNeeded()
+        try await model.reorderAccounts(orderedIDs: ["bob@example.com", "alice@example.com"])
+        #expect(model.accounts.map(\.id) == ["bob@example.com", "alice@example.com"])
+
+        try data.write(to: fileURL, options: .atomic)
+        let vmModel = MitoriModel(
+            accountStore: store,
+            secretStore: SecretStore(backend: InMemorySecretBackend()),
+            sessionBridge: SessionBridgeStub(),
+            settings: settings
+        )
+        await vmModel.loadAccountsIfNeeded()
+        let viewModel = PassStackViewModel(model: vmModel, settings: settings)
+        viewModel.reorderAccounts(orderedIDs: ["bob@example.com", "alice@example.com"])
+        #expect(viewModel.accounts.map(\.id) == ["bob@example.com", "alice@example.com"])
+        try await Task.sleep(for: .milliseconds(50))
+    }
 }
 
 struct BundledDocumentTests {

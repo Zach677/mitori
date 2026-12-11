@@ -17,8 +17,11 @@ final class RefreshSettingsStore: @unchecked Sendable {
     private enum Keys {
         static let isAutoRefreshEnabled = "autoRefresh.enabled"
         static let autoRefreshInterval = "autoRefresh.interval"
+        static let refreshOnWakeEnabled = "autoRefresh.refreshOnWake"
+        static let refreshOnOpenEnabled = "autoRefresh.refreshOnOpen"
         static let isPersonalInformationHidden = "privacy.hidePersonalInformation"
         static let hidesDockIconWhenClosed = "window.hideDockIconWhenClosed"
+        static let activeAccountID = "passStack.activeAccountID"
     }
 
     private let defaults: UserDefaults
@@ -41,6 +44,16 @@ final class RefreshSettingsStore: @unchecked Sendable {
         set { defaults.set(max(newValue, Self.minimumInterval), forKey: Keys.autoRefreshInterval) }
     }
 
+    var refreshOnWakeEnabled: Bool {
+        get { (defaults.object(forKey: Keys.refreshOnWakeEnabled) as? Bool) ?? true }
+        set { defaults.set(newValue, forKey: Keys.refreshOnWakeEnabled) }
+    }
+
+    var refreshOnOpenEnabled: Bool {
+        get { defaults.bool(forKey: Keys.refreshOnOpenEnabled) }
+        set { defaults.set(newValue, forKey: Keys.refreshOnOpenEnabled) }
+    }
+
     var isPersonalInformationHidden: Bool {
         get { defaults.bool(forKey: Keys.isPersonalInformationHidden) }
         set { defaults.set(newValue, forKey: Keys.isPersonalInformationHidden) }
@@ -49,5 +62,16 @@ final class RefreshSettingsStore: @unchecked Sendable {
     var hidesDockIconWhenClosed: Bool {
         get { (defaults.object(forKey: Keys.hidesDockIconWhenClosed) as? Bool) ?? true }
         set { defaults.set(newValue, forKey: Keys.hidesDockIconWhenClosed) }
+    }
+
+    var activeAccountID: String? {
+        get { defaults.string(forKey: Keys.activeAccountID) }
+        set {
+            if let newValue {
+                defaults.set(newValue, forKey: Keys.activeAccountID)
+            } else {
+                defaults.removeObject(forKey: Keys.activeAccountID)
+            }
+        }
     }
 }

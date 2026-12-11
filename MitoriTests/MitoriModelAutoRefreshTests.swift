@@ -71,6 +71,51 @@ struct MitoriModelAutoRefreshTests {
     }
 
     @Test
+    func wakeWithRefreshOnWakeDisabledDefersOverdueTick() async throws {
+        @MainActor
+        final class WakeState {
+            var enabled = false
+            var tickCount = 0
+        }
+
+        let clock = TestClock()
+        clock.date = Date(timeIntervalSince1970: 1_800_000_000)
+        let fireDate = clock.date.addingTimeInterval(3600)
+        let wakeState = WakeState()
+
+        let scheduler = AutoRefreshScheduler(
+            now: { clock.date },
+            nextFireDate: { fireDate },
+            shouldRefreshOnWake: { wakeState.enabled },
+            wakeDeferralInterval: { 3600 },
+            onTick: {
+                wakeState.tickCount += 1
+            }
+        )
+        scheduler.start()
+        defer { scheduler.stop() }
+
+        // Advance clock past fireDate as if the Mac slept past the due time.
+        clock.date = fireDate.addingTimeInterval(3600)
+        scheduler.handleSystemWake()
+        try await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
+        #expect(wakeState.tickCount == 0)
+
+        // Subsequent reschedules while wake refresh is off must keep the deferral window.
+        scheduler.reschedule()
+        try await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
+        #expect(wakeState.tickCount == 0)
+
+        // Enabling refresh-on-wake and waking again triggers the overdue tick immediately.
+        wakeState.enabled = true
+        scheduler.handleSystemWake()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(wakeState.tickCount == 1)
+    }
+
+    @Test
     func nextAutoRefreshDateTracksEarliestDueAndRespectsPauseAndBackoff() async throws {
         let clock = TestClock()
         clock.date = Date(timeIntervalSince1970: 1_800_000_000)
@@ -293,6 +338,109 @@ struct MitoriModelAutoRefreshTests {
         clock.date += context.settings.autoRefreshInterval
         await context.model.autoRefreshTick()
         #expect(context.bridge.refreshAllowsReauthentication == [true, true, false])
+    }
+
+    @Test
+    func perAccountAutoRefreshDisableSkipsScheduledTickButAllowsManualRefresh() async throws {
+        let context = try await makeAutoRefreshContext(
+            enabled: true,
+            lastRefreshAt: Date(timeIntervalSinceNow: -7200)
+        )
+        defer { context.cleanUp() }
+
+        await context.model.loadAccountsIfNeeded()
+        try await context.model.setAutoRefreshEnabled(false, for: context.accountID)
+
+        #expect(context.model.account(with: context.accountID)?.allowsAutoRefresh == false)
+        #expect(context.model.nextAutoRefreshDate() == nil)
+
+        await context.model.autoRefreshTick()
+        #expect(context.bridge.refreshCallCount == 0)
+
+        await context.model.refreshAccount(id: context.accountID, isManualRefresh: true)
+        #expect(context.bridge.refreshCallCount == 1)
+    }
+
+    @Test
+    func refreshDueAccountsOnOpenRespectsSettingsToggle() async throws {
+        let context = try await makeAutoRefreshContext(
+            enabled: true,
+            lastRefreshAt: Date(timeIntervalSinceNow: -7200)
+        )
+        defer { context.cleanUp() }
+
+        await context.model.loadAccountsIfNeeded()
+        #expect(context.settings.refreshOnOpenEnabled == false)
+
+        await context.model.refreshDueAccountsOnOpenIfNeeded()
+        #expect(context.bridge.refreshCallCount == 0)
+
+        context.settings.refreshOnOpenEnabled = true
+        await context.model.refreshDueAccountsOnOpenIfNeeded()
+        #expect(context.bridge.refreshCallCount == 1)
+        #expect(context.bridge.refreshAllowsReauthentication == [false])
+    }
+
+    @Test
+    func reorderAccountsThrowsAndRollsBackWhenStoreWriteFails() async throws {
+        let tempDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDirectory) }
+        let seedStore = AccountStore(baseDirectory: tempDirectory)
+
+        var firstAccount = sampleAccount()
+        firstAccount.email = "alpha@example.com"
+        firstAccount.appleId = "alpha@example.com"
+        var secondAccount = sampleAccount()
+        secondAccount.email = "beta@example.com"
+        secondAccount.appleId = "beta@example.com"
+
+        let first = StoredAccountMeta(account: firstAccount, deviceIdentifier: "DEV1", probeBundleID: "com.example.one")
+        let second = StoredAccountMeta(account: secondAccount, deviceIdentifier: "DEV2", probeBundleID: "com.example.two")
+        _ = try await seedStore.upsert(first)
+        _ = try await seedStore.upsert(second)
+
+        let failingStore = AccountStore(baseDirectory: tempDirectory, writeData: failingWrite)
+        let model = MitoriModel(
+            accountStore: failingStore,
+            secretStore: SecretStore(backend: InMemorySecretBackend()),
+            sessionBridge: SessionBridgeStub()
+        )
+        await model.loadAccountsIfNeeded()
+        #expect(model.accounts.map(\.id) == [first.id, second.id])
+
+        await #expect(throws: MitoriError.self) {
+            try await model.reorderAccounts(orderedIDs: [second.id, first.id])
+        }
+        #expect(model.accounts.map(\.id) == [first.id, second.id])
+    }
+
+    @Test
+    func setAutoRefreshEnabledThrowsAndRollsBackWhenStoreWriteFails() async throws {
+        let tempDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDirectory) }
+        let seedStore = AccountStore(baseDirectory: tempDirectory)
+        let meta = StoredAccountMeta(
+            account: sampleAccount(),
+            deviceIdentifier: "ABCDEF123456",
+            probeBundleID: "com.example.probe"
+        )
+        _ = try await seedStore.upsert(meta)
+
+        let failingStore = AccountStore(baseDirectory: tempDirectory, writeData: failingWrite)
+        let model = MitoriModel(
+            accountStore: failingStore,
+            secretStore: SecretStore(backend: InMemorySecretBackend()),
+            sessionBridge: SessionBridgeStub()
+        )
+        await model.loadAccountsIfNeeded()
+        #expect(model.account(with: meta.id)?.allowsAutoRefresh == true)
+
+        await #expect(throws: MitoriError.self) {
+            try await model.setAutoRefreshEnabled(false, for: meta.id)
+        }
+        #expect(model.account(with: meta.id)?.allowsAutoRefresh == true)
     }
 
     private final class TestClock {

@@ -21,8 +21,6 @@ class MitoriUITestCase: XCTestCase {
     let readyRow = "account-row.ready@example.com"
     let expiredRow = "account-row.expired@example.com"
     let codeRow = "account-row.code@example.com"
-    let readyMenuItem = "menu.account.ready@example.com"
-    let expiredMenuItem = "menu.account.expired@example.com"
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -30,6 +28,15 @@ class MitoriUITestCase: XCTestCase {
         app.launchEnvironment["MITORI_UI_FIXTURE"] = fixture
         app.launchEnvironment["MITORI_UI_APPEARANCE"] = appearance
         app.launch()
+        ensurePopoverOpen()
+    }
+
+    func ensurePopoverOpen() {
+        if element("main.popover").waitForExistence(timeout: 3) {
+            return
+        }
+        toggleStatusPopover()
+        XCTAssertTrue(element("main.popover").waitForExistence(timeout: 5), "main.popover did not open")
     }
 
     override func tearDown() async throws {
@@ -41,11 +48,18 @@ class MitoriUITestCase: XCTestCase {
         app.terminate()
     }
 
-    func openStatusMenu() {
+    func toggleStatusPopover() {
         let statusItem = element("menu.status-item")
         // Just after a VM starts, the status item can exist above the screen before the menu bar shows.
         XCTAssertTrue(waitUntil(timeout: 10) { statusItem.exists && statusItem.isHittable }, "status item is not hittable")
         statusItem.click()
+    }
+
+    func openContextMenu() {
+        let statusItem = element("menu.status-item")
+        XCTAssertTrue(waitUntil(timeout: 10) { statusItem.exists && statusItem.isHittable }, "status item is not hittable")
+        statusItem.rightClick()
+        XCTAssertTrue(require("menu.settings", timeout: 5).exists)
     }
 
     func element(_ identifier: String) -> XCUIElement {
@@ -59,7 +73,10 @@ class MitoriUITestCase: XCTestCase {
     }
 
     func value(of element: XCUIElement) -> String {
-        (element.value as? String) ?? element.label
+        if let value = element.value as? String, !value.isEmpty {
+            return value
+        }
+        return element.label
     }
 
     func waitUntil(_ element: XCUIElement, valueContains text: String, timeout: TimeInterval = 5) -> Bool {
@@ -82,10 +99,12 @@ class MitoriUITestCase: XCTestCase {
         field.typeText(XCUIKeyboardKey.delete.rawValue + text)
     }
 
-    /// The visible menu or window that contains `identifier`.
+    /// The visible menu, popover, or window that contains `identifier`.
     func container(of identifier: String) -> XCUIElement {
         let menu = app.menus.containing(.any, identifier: identifier).firstMatch
         if menu.exists, !menu.frame.isEmpty { return menu }
+        let popover = app.popovers.containing(.any, identifier: identifier).firstMatch
+        if popover.exists, !popover.frame.isEmpty { return popover }
         return app.windows.containing(.any, identifier: identifier).firstMatch
     }
 

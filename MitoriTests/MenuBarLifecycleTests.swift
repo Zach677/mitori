@@ -92,138 +92,57 @@ struct DockIconPolicyControllerTests {
 @MainActor
 struct StatusMenuBuilderTests {
     @Test
-    func emptyStateShowsNoAccountsAndAddAccount() {
+    func emptyContextMenuOmitsRefreshAllAndIncludesCoreActions() {
         let menu = NSMenu()
-        StatusMenuBuilder.populate(
+        StatusMenuBuilder.populateContextMenu(
             menu,
-            accounts: [],
-            loadError: nil,
+            hasAccounts: false,
             isRefreshingAll: false,
-            hidesPersonalInformation: false,
-            refreshStateFor: { _ in .idle },
-            nextAutoRefreshFor: { _ in nil },
             actions: makeActions()
         )
 
         let ids = menu.items.compactMap { $0.identifier?.rawValue }
-        #expect(ids.contains("menu.empty-state"))
-        #expect(ids.contains("menu.add-account"))
         #expect(!ids.contains("menu.refresh-all"))
+        #expect(ids.contains("menu.add-account"))
         #expect(ids.contains("menu.settings"))
+        #expect(ids.contains("menu.about"))
         #expect(ids.contains("menu.quit"))
     }
 
     @Test
-    func loadErrorStateShowsLoadErrorInsteadOfEmptyState() {
-        let menu = NSMenu()
-        StatusMenuBuilder.populate(
-            menu,
-            accounts: [],
-            loadError: "corrupt json",
+    func populatedContextMenuIncludesRefreshAllAndDisablesWhileRefreshing() {
+        let idleMenu = NSMenu()
+        StatusMenuBuilder.populateContextMenu(
+            idleMenu,
+            hasAccounts: true,
             isRefreshingAll: false,
-            hidesPersonalInformation: false,
-            refreshStateFor: { _ in .idle },
-            nextAutoRefreshFor: { _ in nil },
             actions: makeActions()
         )
 
-        let ids = menu.items.compactMap { $0.identifier?.rawValue }
-        #expect(ids.contains("menu.load-error"))
-        #expect(!ids.contains("menu.empty-state"))
-    }
+        let idleRefresh = idleMenu.items.first { $0.identifier?.rawValue == "menu.refresh-all" }
+        #expect(idleRefresh != nil)
+        #expect(idleRefresh?.isEnabled == true)
 
-    @Test
-    func populatedMenuIncludesAccountItemsAndRefreshAll() {
-        var meta = StoredAccountMeta(
-            account: sampleAccount(),
-            deviceIdentifier: "ABCDEF123456",
-            probeBundleID: "com.example.probe"
-        )
-        meta.balanceSnapshot = BalanceSnapshot(
-            displayText: "$12.34",
-            numericValue: Decimal(string: "12.34"),
-            currencyCode: "USD",
-            fetchedAt: Date(),
-            source: .probe,
-            rawFieldPath: "creditDisplay"
-        )
-        let menu = NSMenu()
-        StatusMenuBuilder.populate(
-            menu,
-            accounts: [meta],
-            loadError: nil,
-            isRefreshingAll: false,
-            hidesPersonalInformation: false,
-            refreshStateFor: { _ in .idle },
-            nextAutoRefreshFor: { _ in nil },
+        let refreshingMenu = NSMenu()
+        StatusMenuBuilder.populateContextMenu(
+            refreshingMenu,
+            hasAccounts: true,
+            isRefreshingAll: true,
             actions: makeActions()
         )
-
-        let accountItem = menu.items.first { $0.identifier?.rawValue == "menu.account.\(meta.id)" }
-        #expect(accountItem != nil)
-        #expect(accountItem?.badge?.stringValue == "$12.34")
-        let ids = menu.items.compactMap { $0.identifier?.rawValue }
-        #expect(ids.contains("menu.refresh-all"))
-        #expect(ids.contains("menu.add-account"))
-        #expect(!ids.contains("menu.hide-personal-info"))
-        #expect(!ids.contains("menu.about"))
+        let activeRefresh = refreshingMenu.items.first { $0.identifier?.rawValue == "menu.refresh-all" }
+        #expect(activeRefresh?.isEnabled == false)
     }
 
     private func makeActions() -> StatusMenuBuilder.Actions {
         let sel = #selector(NSObject.description)
         return StatusMenuBuilder.Actions(
             target: nil,
-            openAccount: sel,
             addAccount: sel,
             refreshAll: sel,
-            openMainWindow: sel,
             openSettings: sel,
+            openAbout: sel,
             quit: sel
         )
-    }
-}
-
-@MainActor
-struct WindowPresentationCoordinatorTests {
-    @Test
-    func firstPresentationShowsWindow() {
-        let window = WindowSpy(isVisible: false)
-        let coordinator = WindowPresentationCoordinator(window: window)
-
-        coordinator.present()
-
-        #expect(window.showCount == 1)
-        #expect(window.focusCount == 0)
-    }
-
-    @Test
-    func repeatedPresentationFocusesExistingWindow() {
-        let window = WindowSpy(isVisible: true)
-        let coordinator = WindowPresentationCoordinator(window: window)
-
-        coordinator.present()
-
-        #expect(window.showCount == 0)
-        #expect(window.focusCount == 1)
-    }
-}
-
-@MainActor
-private final class WindowSpy: WindowVisibilityManaging {
-    var isVisible: Bool
-    private(set) var showCount = 0
-    private(set) var focusCount = 0
-
-    init(isVisible: Bool) {
-        self.isVisible = isVisible
-    }
-
-    func show() {
-        showCount += 1
-        isVisible = true
-    }
-
-    func focus() {
-        focusCount += 1
     }
 }

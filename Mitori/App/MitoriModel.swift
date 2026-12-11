@@ -315,6 +315,67 @@ final class MitoriModel {
         accounts = updatedAccounts
     }
 
+    func reorderAccounts(orderedIDs: [String]) async throws {
+        guard !accounts.isEmpty else { return }
+        let byID = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<String>()
+        var optimistic: [StoredAccountMeta] = []
+        optimistic.reserveCapacity(accounts.count)
+        for id in orderedIDs {
+            let normalized = id.lowercased()
+            if let account = byID[normalized], seen.insert(normalized).inserted {
+                optimistic.append(account)
+            }
+        }
+        for account in accounts where seen.insert(account.id).inserted {
+            optimistic.append(account)
+        }
+        guard optimistic.map(\.id) != accounts.map(\.id) else { return }
+        let previousOrder = accounts.map(\.id)
+        accounts = optimistic
+        do {
+            accounts = try await repository.reorderAccounts(orderedIDs: optimistic.map(\.id))
+        } catch {
+            let currentByID = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            var restored: [StoredAccountMeta] = []
+            var seen = Set<String>()
+            restored.reserveCapacity(accounts.count)
+            for id in previousOrder {
+                if let account = currentByID[id], seen.insert(id).inserted {
+                    restored.append(account)
+                }
+            }
+            for account in accounts where seen.insert(account.id).inserted {
+                restored.append(account)
+            }
+            accounts = restored
+            throw MitoriError.map(error)
+        }
+    }
+
+    func setAutoRefreshEnabled(_ enabled: Bool, for accountID: String) async throws {
+        guard let index = accounts.firstIndex(where: { $0.id == accountID }) else { return }
+        let previousValue = accounts[index].isAutoRefreshEnabled
+        accounts[index].isAutoRefreshEnabled = enabled
+        do {
+            accounts = try await repository.updateMeta(id: accountID) { latest in
+                var updated = latest
+                updated.isAutoRefreshEnabled = enabled
+                return updated
+            }
+        } catch {
+            if let currentIndex = accounts.firstIndex(where: { $0.id == accountID }) {
+                accounts[currentIndex].isAutoRefreshEnabled = previousValue
+            }
+            throw MitoriError.map(error)
+        }
+    }
+
+    func refreshDueAccountsOnOpenIfNeeded() async {
+        guard settings.isAutoRefreshEnabled, settings.refreshOnOpenEnabled else { return }
+        await autoRefreshTick()
+    }
+
     func deleteAccount(id: String) async throws {
         guard account(with: id) != nil else { return }
         let token = try beginMutation(for: id)
@@ -424,7 +485,7 @@ final class MitoriModel {
     private func nextAutoRefreshDate(for meta: StoredAccountMeta, at currentDate: Date) -> Date? {
         // Automatic refresh only probes the stored session (I-6). Accounts without
         // a probe, or paused by a non-network issue, wait for a user action.
-        guard !meta.needsProbeBundleID else { return nil }
+        guard !meta.needsProbeBundleID, meta.allowsAutoRefresh else { return nil }
         if let issueKind = meta.lastIssue?.kind, issueKind != .network {
             return nil
         }

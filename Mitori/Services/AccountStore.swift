@@ -55,11 +55,34 @@ actor AccountStore {
     @discardableResult
     func upsert(_ meta: StoredAccountMeta) throws -> [StoredAccountMeta] {
         var accounts = try loadAccounts()
-        accounts.removeAll { $0.id == meta.id }
-        accounts.append(meta)
-        accounts.sort { $0.email.localizedCaseInsensitiveCompare($1.email) == .orderedAscending }
+        if let existingIndex = accounts.firstIndex(where: { $0.id == meta.id }) {
+            accounts[existingIndex] = meta
+        } else {
+            accounts.append(meta)
+        }
         try persist(accounts)
         return accounts
+    }
+
+    @discardableResult
+    func reorderAccounts(orderedIDs: [String]) throws -> [StoredAccountMeta] {
+        let existing = try loadAccounts()
+        guard !existing.isEmpty else { return [] }
+        let byID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<String>()
+        var reordered: [StoredAccountMeta] = []
+        reordered.reserveCapacity(existing.count)
+        for id in orderedIDs {
+            let normalized = id.lowercased()
+            if let account = byID[normalized], seen.insert(normalized).inserted {
+                reordered.append(account)
+            }
+        }
+        for account in existing where seen.insert(account.id).inserted {
+            reordered.append(account)
+        }
+        try persist(reordered)
+        return reordered
     }
 
     @discardableResult

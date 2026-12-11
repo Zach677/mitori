@@ -8,22 +8,27 @@
 import XCTest
 
 final class AccountDetailUITests: MitoriUITestCase {
-    func testDetailShowsBalanceAndInfo() throws {
+    func testDetailShowsBalanceAndFlipsToDetails() throws {
         selectAccount(readyRow)
 
         let balance = require("account-detail.balance")
         XCTAssertTrue(value(of: balance).contains("12.34"), value(of: balance))
         XCTAssertTrue(element("account-detail.copy.Apple ID").exists)
-        XCTAssertEqual(value(of: require("account-detail.probe-value")), "Fixture Pages")
-        XCTAssertEqual(require("account-detail.choose-probe").title, "Change…")
-        // At the default window size the whole detail fits, so no scroller appears.
-        let window = container(of: "account-detail.balance")
-        XCTAssertLessThanOrEqual(require("account-detail.delete").frame.maxY, window.frame.maxY - 8)
         captureScreen("account-detail", containing: "account-detail.balance")
+
+        require("account-detail.info").click()
+        XCTAssertEqual(value(of: require("account-detail.probe-value")), "Fixture Pages")
+        XCTAssertEqual(value(of: require("account-detail.choose-probe")), "Change…")
+        XCTAssertTrue(require("account-detail.delete").exists)
+        captureScreen("account-detail-back", containing: "account-detail.back")
+
+        require("account-detail.back").click()
+        XCTAssertTrue(require("account-detail.balance").exists)
     }
 
     func testProbeSearchFillsBundleIDAndSaveRefreshes() throws {
         selectAccount(readyRow)
+        require("account-detail.info").click()
         require("account-detail.choose-probe").click()
 
         type("notes", into: "account-detail.probe-search")
@@ -39,12 +44,14 @@ final class AccountDetailUITests: MitoriUITestCase {
 
         require("account-detail.save-probe").click()
 
-        XCTAssertTrue(waitUntil(require(readyRow, timeout: 10), valueContains: "42.00"))
         XCTAssertEqual(value(of: require("account-detail.probe-value")), "Fixture Notes")
+        require("account-detail.back").click()
+        XCTAssertTrue(waitUntil(require(readyRow, timeout: 10), valueContains: "42.00"))
     }
 
     func testClearingProbeSavesAnEmptyProbe() throws {
         selectAccount(readyRow)
+        require("account-detail.info").click()
         require("account-detail.choose-probe").click()
 
         require("account-detail.clear-probe").click()
@@ -54,7 +61,7 @@ final class AccountDetailUITests: MitoriUITestCase {
 
     func testReauthenticationRejectsWrongCodeAndClearsIssue() throws {
         selectAccount(expiredRow)
-        require("main.refresh").click()
+        require("account-detail.refresh").click()
         XCTAssertTrue(waitUntil(require(expiredRow), valueContains: "Session expired"))
 
         require("account-detail.issue-action").click()
@@ -85,8 +92,12 @@ final class AccountDetailUITests: MitoriUITestCase {
 
         let issue = require("account-detail.issue")
         XCTAssertTrue(waitUntil(issue, valueContains: "Verification"), value(of: issue))
-        XCTAssertFalse(element("account-detail.reauthenticate").exists, "the issue row already offers sign-in")
         captureScreen("main-code-needed", containing: "account-detail.issue")
+
+        require("account-detail.info").click()
+        XCTAssertTrue(require("account-detail.back").exists)
+        XCTAssertFalse(element("account-detail.reauthenticate").exists, "the issue drawer already offers sign-in")
+        require("account-detail.back").click()
 
         require("account-detail.issue-action").click()
         XCTAssertTrue(require("account-detail.code").exists)
@@ -97,11 +108,11 @@ final class AccountDetailUITests: MitoriUITestCase {
 
     func testRemoveAccountRemovesRow() throws {
         selectAccount(readyRow)
+        require("account-detail.info").click()
 
         require("account-detail.delete").click()
-        let confirm = app.buttons["Remove"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "remove confirmation missing")
-        captureScreen("account-remove-confirm", of: app.sheets.firstMatch)
+        let confirm = require("account-detail.confirm-remove")
+        captureScreen("account-remove-confirm", containing: "account-detail.confirm-remove")
         confirm.click()
 
         XCTAssertTrue(require(expiredRow, timeout: 10).exists)
@@ -109,7 +120,8 @@ final class AccountDetailUITests: MitoriUITestCase {
     }
 
     private func selectAccount(_ row: String) {
-        require(row, timeout: 10).click()
+        let target = require(row, timeout: 10)
+        target.click()
         XCTAssertTrue(require("account-detail.balance").exists)
     }
 }

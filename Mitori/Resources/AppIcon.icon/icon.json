@@ -3,57 +3,85 @@
     {
       "value": {
         "linear-gradient": [
-          "extended-srgb:0.00000,0.67059,0.55686,1.00000",
-          "extended-srgb:0.00000,0.50196,0.42353,1.00000"
-        ]
+          "extended-srgb:0.98431,0.96863,0.93725,1.00000",
+          "extended-srgb:0.94902,0.92549,0.87843,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1.0
+          }
+        }
       }
     },
     {
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "extended-srgb:0.08627,0.09020,0.09412,1.00000",
-          "extended-srgb:0.02353,0.02745,0.03137,1.00000"
-        ]
+          "extended-srgb:0.05490,0.07059,0.13333,1.00000",
+          "extended-srgb:0.01176,0.01961,0.05098,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1.0
+          }
+        }
       }
     }
   ],
   "groups": [
     {
-      "name": "Front card",
+      "name": "CatEyes",
       "layers": [
         {
-          "name": "eyes",
-          "image-name": "eyes.svg",
+          "name": "cat-eyes",
+          "image-name": "cat-eyes.svg",
           "glass": false,
           "fill-specializations": [
             {
               "value": {
-                "solid": "extended-srgb:0.24706,0.02353,0.03922,1.00000"
+                "linear-gradient": [
+                  "extended-srgb:1.00000,0.94510,0.54118,1.00000",
+                  "extended-srgb:0.98824,0.84706,0.34510,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1.0
+                  }
+                }
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "extended-srgb:0.21176,0.00784,0.02353,1.00000"
-              }
-            }
-          ]
-        },
-        {
-          "name": "card-front",
-          "image-name": "card-front.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:0.99608,0.94902,0.76863,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "extended-srgb:0.99608,0.94118,0.74510,1.00000"
+                "linear-gradient": [
+                  "extended-srgb:1.00000,0.96863,0.50980,1.00000",
+                  "extended-srgb:1.00000,0.88627,0.28235,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1.0
+                  }
+                }
               }
             }
           ]
@@ -61,7 +89,26 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "PearlCurl",
+      "layers": [
+        {
+          "name": "pearl-curl",
+          "image-name": "pearl-curl.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.42
       },
       "specular": true,
       "translucency": {
@@ -70,106 +117,48 @@
       }
     },
     {
-      "name": "Back card",
+      "name": "MBody",
       "layers": [
         {
-          "name": "card-back",
-          "image-name": "card-back.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:0.23922,0.85098,0.62745,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "extended-srgb:0.08235,0.62745,0.54902,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "name": "Coin",
-      "layers": [
-        {
-          "name": "coin-ring",
-          "image-name": "coin-ring.svg",
-          "glass": false,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:1.00000,0.83137,0.35294,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "extended-srgb:1.00000,0.79608,0.27059,1.00000"
-              }
-            }
-          ],
-          "opacity": 0.6
-        },
-        {
-          "name": "coin-face",
-          "image-name": "coin-face.svg",
+          "name": "m-body",
+          "image-name": "m-body.svg",
           "glass": true,
           "fill-specializations": [
             {
               "value": {
                 "linear-gradient": [
-                  "extended-srgb:1.00000,0.77255,0.16471,1.00000",
-                  "extended-srgb:0.98431,0.60392,0.02353,1.00000"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "coin-edge",
-          "image-name": "coin-edge.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:0.89020,0.45490,0.00000,1.00000"
+                  "extended-srgb:0.16471,0.16863,0.18039,1.00000",
+                  "extended-srgb:0.10196,0.10196,0.11373,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.25,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.75,
+                    "y": 1.0
+                  }
+                }
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "extended-srgb:0.87451,0.41569,0.00392,1.00000"
-              }
-            }
-          ]
-        },
-        {
-          "name": "arcs",
-          "image-name": "arcs.svg",
-          "glass": false,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:0.44314,0.90196,0.67059,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "extended-srgb:0.30196,0.32549,0.32549,1.00000"
+                "linear-gradient": [
+                  "extended-srgb:0.18039,0.20392,0.26275,1.00000",
+                  "extended-srgb:0.08627,0.10196,0.14510,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.25,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.75,
+                    "y": 1.0
+                  }
+                }
               }
             }
           ]
@@ -177,7 +166,7 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.42
       },
       "specular": true,
       "translucency": {

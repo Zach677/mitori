@@ -186,18 +186,56 @@ The numbers are the original log numbers, so references in code stay valid.
   accounts, in-memory secrets, and an offline session bridge. The
   accessibility identifiers (`menu.*`, `main.*`, `account-row.*`,
   `add-account.*`, `account-detail.*`, `settings.*`, `document.*`) are the
-  contract for the UI. UI tests do not toggle Open at login, open the privacy
-  policy, or write to the pasteboard.
-- **D-27** (2026-11-24) The UI uses a native `NSSplitViewController` main window
-  paired with a native status item `NSMenu` (replacing the custom popover).
-  `Info.plist` keeps `LSUIElement = true` so login-item launch stays silent in
-  the menu bar; opening any regular window switches activation policy to
-  `.regular` (Dock icon and full macOS menu bar), and closing all regular
-  windows switches back to `.accessory` when `Hide Dock icon when window is
-  closed` is enabled (default on). `RefreshIssueKind` preserves its six
-  persisted raw values for v0.3.2 rollback safety (`probeAppNotOwned` and
-  `probeAppNotFound` map to `probeConfigurationMissing`, guarded by
-  `!needsProbeBundleID`), and `StoredAccountMeta` adds optional `probeAppName`.
+  contract for the UI. Under the pure AppKit Pass Stack popover (D-27),
+  `main.popover`, `main.refresh-all`, `main.add-account`, `main.settings`,
+  `main.empty-state`, `account-row.<id>`, `account-detail.balance`,
+  `account-detail.updated`, `account-detail.issue`,
+  `account-detail.issue-action`, `account-detail.copy.Apple ID`,
+  `account-detail.refresh`, `account-detail.info`, `account-detail.back`,
+  `account-detail.probe-value`, `account-detail.choose-probe`,
+  `account-detail.reauthenticate`, `account-detail.delete`, `settings.back`,
+  `settings.open-at-login`, `settings.hide-dock-icon`,
+  `settings.hide-personal-information`, `settings.auto-refresh`,
+  `settings.interval`, `settings.refresh-status`, `settings.refresh-on-wake`,
+  `settings.refresh-on-open`, `settings.account-auto.<id>`,
+  `settings.privacy-policy`, `settings.licenses`, `document.content`, and
+  `document.back` stay stable; `menu.*` covers the status item
+  (`menu.status-item`) and its right-click context menu (`menu.refresh-all`,
+  `menu.add-account`, `menu.settings`, `menu.about`, `menu.quit`). UI tests do
+  not toggle Open at login, open the privacy policy, or write to the
+  pasteboard.
+- **D-27** (revised 2026-12-01) Left-clicking the status item opens a 392 pt
+  pure AppKit `NSPopover` (zero SwiftUI) rendering the Pass Stack with
+  Porcelain (Light) and Obsidian (Dark) semantic color tokens, replacing the
+  `NSSplitViewController` main window, standalone `SettingsViewController`
+  window, and full account-list `NSMenu`. The popover header exposes explicit
+  `Refresh All`, `Add Account`, and `Settings` icon buttons; the main deck has
+  no bottom footer bar. Right-clicking the status item opens a compact native
+  `NSMenu` (`Refresh All`, `Add Account…`, `Settings…`, `About Mitori`,
+  `Quit Mitori`). Account ordering is persisted in `accounts.json` array order
+  via a native AppKit `mouseDown`/`mouseDragged`/`mouseUp` pointer state
+  machine (clicks `< 5 pt` focus, drags `>= 5 pt` reorder live without firing
+  click on release); `upsert` updates existing accounts in place rather than
+  re-sorting alphabetically. Pass Details back places `Remove` at top-right
+  and `‹ Balance` at bottom-right (matching front `ⓘ` for zero cursor travel).
+  Settings (with `1h | 3h | 6h | 12h | 24h` interval segments, next-check
+  readiness summary, wake/open probe triggers, and per-account auto-refresh
+  toggles), Open Source Licenses, Add Account, Sign In Again, Choose Probe
+  App, and Remove confirmation all run inline inside the popover, locking
+  `popover.behavior = .applicationDefined` during credential/edit flows so
+  switching apps for a 2FA code never dismisses input. Cancelling or dismissing
+  an inline flow cancels its in-flight sign-in, reauthentication, search, or
+  probe save task, while account removal blocks dismissal until deletion
+  finishes. Turning off wake/unlock refresh defers an overdue wake tick by the
+  configured refresh interval instead of firing immediately. Account reorder
+  and per-account auto-refresh writes surface failures visibly and roll back
+  in-memory state (I-9), and refresh commits preserve concurrent per-account
+  auto-refresh toggles on disk. `Info.plist` keeps
+  `LSUIElement = true`; `DockIconPolicyController` switches to `.regular` only
+  when a titled window such as About is open or Hide Dock icon is off.
+  `RefreshIssueKind` preserves its six persisted raw values for v0.3.2
+  rollback safety, and `StoredAccountMeta` keeps optional `probeAppName` and
+  optional `isAutoRefreshEnabled` (defaulting to `true`).
 - **D-19** The ApplePackage and ipatool MIT notices live in
   `Resources/AdditionalLicenses/ApplePackage/` at the repository root, not in
   the synchronized `Mitori/Resources/` folder, where two `LICENSE` files would
@@ -218,8 +256,9 @@ The numbers are the original log numbers, so references in code stay valid.
   keep their identifier. Not verified live: the first sign-in of a re-added
   account with the hardware identifier.
 - **D-23** The unit test host does not create the status item, the model on
-  real accounts, or the refresh timer. Showing a window that is already
-  visible does not rebuild its content.
+  real accounts, or the refresh timer, and UI selection persistence uses the
+  injected `RefreshSettingsStore` defaults rather than global
+  `UserDefaults.standard`.
 - **D-24** (2026-11-13) There is one build variant. The ad hoc "community"
   build, its compile flag, and its packaging scripts are removed (last present
   at `dcec201`). Builds sign with team `2R495YX57L` and the

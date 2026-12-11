@@ -27,10 +27,10 @@ if grep -rn 'privacy: \.public' Mitori/ --exclude='StoreTrace.swift' >/dev/null 
     fail "I-8: privacy: .public is allowed only in StoreTrace.swift."
 fi
 
-# Sheet lifecycle: all sheets go through NSWindow.presentSheet to prevent retain cycles and stacking.
-if grep -rn 'beginSheet(' Mitori/ --exclude='NSWindow+Sheet.swift' >/dev/null 2>&1; then
-    grep -rn 'beginSheet(' Mitori/ --exclude='NSWindow+Sheet.swift' >&2
-    fail "Use NSWindow.presentSheet instead of calling beginSheet directly."
+# Inline flows: all credential/edit flows run inline inside the popover (D-27); do not present sheets via beginSheet.
+if grep -rn 'beginSheet(' Mitori/ >/dev/null 2>&1; then
+    grep -rn 'beginSheet(' Mitori/ >&2
+    fail "Do not call beginSheet directly; use inline popover flows instead."
 fi
 
 # Activation policy: only MitoriMain and DockIconPolicyController may set activation policy.

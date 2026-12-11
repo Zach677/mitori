@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="pearlHoriz" x1="509.7" y1="430.3" x2="633.4" y2="489.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B9ACFF"/>
+      <stop offset="28%" stop-color="#89C9FF"/>
+      <stop offset="62%" stop-color="#D9EEFF"/>
+      <stop offset="88%" stop-color="#F6FAFF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="pearlVert" x1="658.6" y1="281.4" x2="500.6" y2="588.3" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C9B6FF" stop-opacity="0.62"/>
+      <stop offset="35%" stop-color="#7BC4FF" stop-opacity="0.14"/>
+      <stop offset="72%" stop-color="#C6B4FF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#DFD4FF" stop-opacity="0.52"/>
+    </linearGradient>
+  </defs>
+  <path d="M 663.14 276.86 C 615.05 331.81, 550.93 423.41, 514.29 494.40 C 491.39 537.91, 484.52 574.56, 493.68 604.33 C 491.39 579.13, 507.42 556.24, 541.77 540.21 C 582.99 520.74, 621.92 505.86, 631.08 466.93 C 640.24 428.00, 637.95 357.00, 651.69 304.34 C 656.27 288.31, 659.71 281.44, 663.14 276.86 Z" fill="url(#pearlHoriz)"/>
+  <path d="M 663.14 276.86 C 615.05 331.81, 550.93 423.41, 514.29 494.40 C 491.39 537.91, 484.52 574.56, 493.68 604.33 C 491.39 579.13, 507.42 556.24, 541.77 540.21 C 582.99 520.74, 621.92 505.86, 631.08 466.93 C 640.24 428.00, 637.95 357.00, 651.69 304.34 C 656.27 288.31, 659.71 281.44, 663.14 276.86 Z" fill="url(#pearlVert)"/>
+</svg>

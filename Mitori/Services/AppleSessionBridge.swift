@@ -209,7 +209,8 @@ actor AppleSessionBridge: AppleSessionBridging {
             lastIssue: nil,
             lastRefreshAt: existing?.lastRefreshAt,
             nextEligibleRefreshAt: nil,
-            consecutiveFailureCount: 0
+            consecutiveFailureCount: 0,
+            isAutoRefreshEnabled: existing?.isAutoRefreshEnabled
         )
         if let snapshot = try? BalanceParser.parse(
             plistData: authenticationResult.responsePlist,
@@ -305,7 +306,8 @@ extension StoredAccountMeta {
         lastIssue: RefreshIssue? = nil,
         lastRefreshAt: Date? = nil,
         nextEligibleRefreshAt: Date? = nil,
-        consecutiveFailureCount: Int = 0
+        consecutiveFailureCount: Int = 0,
+        isAutoRefreshEnabled: Bool? = nil
     ) {
         email = account.email
         appleID = account.appleId
@@ -323,6 +325,7 @@ extension StoredAccountMeta {
         self.lastRefreshAt = lastRefreshAt
         self.nextEligibleRefreshAt = nextEligibleRefreshAt
         self.consecutiveFailureCount = consecutiveFailureCount
+        self.isAutoRefreshEnabled = isAutoRefreshEnabled
     }
 }
 

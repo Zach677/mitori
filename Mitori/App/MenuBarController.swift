@@ -17,14 +17,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let probeAppSearch: any ProbeAppSearching
     private let onRefreshSettingsChanged: @MainActor () -> Void
     private let statusItem: NSStatusItem
-    private let statusMenu = NSMenu()
-    private var isStatusMenuOpen = false
+    private let contextMenu = NSMenu()
+    private var isContextMenuOpen = false
     private var modelChangeCancellable: AnyCancellable?
     private var windowCloseCancellable: AnyCancellable?
-
-    private static var usesFrameAutosave: Bool {
-        ProcessInfo.processInfo.environment["MITORI_UI_FIXTURE"] == nil
-    }
 
     private lazy var dockPolicyController = DockIconPolicyController(
         hidesWhenClosed: { [weak self] in
@@ -35,56 +31,20 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
     )
 
-    private lazy var mainWindowController = MainWindowController(
+    private lazy var passPopoverController = PassPopoverController(
         model: model,
         settings: settings,
-        probeAppSearch: probeAppSearch
+        probeAppSearch: probeAppSearch,
+        onDockIconPolicyChanged: { [weak self] in
+            self?.dockPolicyController.update()
+        },
+        onRefreshSettingsChanged: { [weak self] in
+            self?.onRefreshSettingsChanged()
+        },
+        onOpenPrivacyPolicy: {
+            NSWorkspace.shared.open(Self.privacyPolicyURL)
+        }
     )
-
-    private lazy var mainWindowPresenter = WindowPresentationCoordinator(window: mainWindowController)
-
-    private lazy var settingsWindowController = AppWindowController(
-        title: { "Settings" },
-        size: NSSize(width: 500, height: 540),
-        autosaveName: Self.usesFrameAutosave ? "dev.zach.mitori.settings" : nil,
-        titleVisibility: .visible
-    ) { [unowned self] in
-        let vc = SettingsViewController(
-            settings: settings,
-            onDockIconPolicyChanged: { [weak self] in
-                self?.dockPolicyController.update()
-            },
-            onPersonalInformationVisibilityChanged: { [weak self] in
-                self?.reloadAllViews()
-            },
-            onRefreshSettingsChanged: { [weak self] in
-                self?.onRefreshSettingsChanged()
-            },
-            onOpenPrivacyPolicy: {
-                NSWorkspace.shared.open(Self.privacyPolicyURL)
-            },
-            onOpenSourceLicenses: { [weak self] in
-                self?.presentDocument(.openSourceLicenses)
-            }
-        )
-        return vc
-    }
-
-    private lazy var settingsWindowPresenter = WindowPresentationCoordinator(window: settingsWindowController)
-
-    private var selectedDocument = BundledDocument.openSourceLicenses
-
-    private lazy var documentWindowController = AppWindowController(
-        title: { [unowned self] in selectedDocument.title },
-        size: NSSize(width: 620, height: 520),
-        autosaveName: Self.usesFrameAutosave ? "dev.zach.mitori.document" : nil,
-        titleVisibility: .visible,
-        isResizable: true
-    ) { [unowned self] in
-        DocumentViewController(document: selectedDocument)
-    }
-
-    private lazy var documentWindowPresenter = WindowPresentationCoordinator(window: documentWindowController)
 
     init(
         model: MitoriModel,
@@ -100,8 +60,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         super.init()
         configureStatusItem()
-        modelChangeCancellable = model.changeEvents.sink { [weak self] change in
-            self?.handleModelChange(change)
+        modelChangeCancellable = model.changeEvents.sink { [weak self] _ in
+            self?.handleModelChange()
         }
         windowCloseCancellable = NotificationCenter.default
             .publisher(for: NSWindow.willCloseNotification)
@@ -114,18 +74,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         dockPolicyController.update()
     }
 
-    // MARK: - Window & Menu Actions
+    // MARK: - Popover & Menu Actions
 
     func presentMainWindow() {
-        activateAsRegularApp()
-        mainWindowPresenter.present()
-        dockPolicyController.update()
+        passPopoverController.viewModel.returnToDeck()
+        showPopover(attempt: 0)
     }
 
     func presentMainWindow(accountID: String) {
-        activateAsRegularApp()
-        mainWindowController.showAccount(id: accountID)
-        dockPolicyController.update()
+        passPopoverController.viewModel.returnToDeck()
+        passPopoverController.viewModel.selectAccount(id: accountID)
+        showPopover(attempt: 0)
     }
 
     @objc
@@ -135,15 +94,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc
     func addAccount() {
-        activateAsRegularApp()
-        mainWindowController.presentAddAccountSheet()
-        dockPolicyController.update()
+        passPopoverController.viewModel.presentAddAccount()
+        showPopover(attempt: 0)
     }
 
     @objc
     func refreshSelectedAccount() {
-        if mainWindowController.isVisible {
-            mainWindowController.refreshSelectedAccount()
+        if passPopoverController.isShown {
+            passPopoverController.refreshActiveAccount()
         } else {
             refreshAll()
         }
@@ -158,13 +116,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc
     func openSettings() {
-        activateAsRegularApp()
-        settingsWindowPresenter.present()
-        dockPolicyController.update()
+        passPopoverController.viewModel.presentSettings()
+        showPopover(attempt: 0)
     }
 
     @objc
     func openAbout() {
+        passPopoverController.close()
         activateAsRegularApp()
         NSApp.orderFrontStandardAboutPanel(nil)
         dockPolicyController.update()
@@ -178,29 +136,28 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     // MARK: - NSMenuDelegate
 
     func menuWillOpen(_ menu: NSMenu) {
-        isStatusMenuOpen = true
-        rebuildStatusMenu(menu)
+        isContextMenuOpen = true
+        rebuildContextMenu(menu)
     }
 
     func menuDidClose(_: NSMenu) {
-        isStatusMenuOpen = false
+        isContextMenuOpen = false
+        statusItem.menu = nil
     }
 
     // MARK: - Private
 
     private var hasAnyVisibleRegularWindow: Bool {
-        if mainWindowController.isVisible
-            || settingsWindowController.isVisible
-            || documentWindowController.isVisible
-        {
-            return true
-        }
-        // Include standard About panel or any other titled app window.
+        let popoverWindow = passPopoverController.window
+        // Include standard About panel or any other titled app window, excluding popovers and status bar.
         return NSApp.windows.contains { window in
             window.isVisible
+                && window !== popoverWindow
                 && !window.isSheet
                 && window.level == .normal
+                && window.styleMask.contains(.titled)
                 && window.className != "NSStatusBarWindow"
+                && window.className != "_NSPopoverWindow"
         }
     }
 
@@ -210,8 +167,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private func configureStatusItem() {
-        statusMenu.delegate = self
-        statusItem.menu = statusMenu
+        contextMenu.delegate = self
+        statusItem.menu = nil
 
         guard let button = statusItem.button else { return }
         if let image = NSImage(named: "MitoriStatusIcon") {
@@ -224,58 +181,71 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
         button.toolTip = "Mitori"
         button.setAccessibilityIdentifier("menu.status-item")
+        button.target = self
+        button.action = #selector(handleStatusItemClick(_:))
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
 
-    private func rebuildStatusMenu(_ menu: NSMenu) {
+    @objc
+    private func handleStatusItemClick(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        let isRightClick = event?.type == .rightMouseUp
+            || (event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true)
+
+        if isRightClick {
+            presentContextMenu(from: sender)
+        } else {
+            passPopoverController.toggle(relativeTo: sender)
+        }
+    }
+
+    private func presentContextMenu(from button: NSStatusBarButton) {
+        if passPopoverController.isShown {
+            passPopoverController.closeImmediately()
+        }
+        rebuildContextMenu(contextMenu)
+        DispatchQueue.main.async { [weak self, weak button] in
+            guard let self, let button else { return }
+            self.statusItem.menu = self.contextMenu
+            button.performClick(nil)
+            self.statusItem.menu = nil
+        }
+    }
+
+    private func showPopover(attempt: Int) {
+        guard let button = statusItem.button else { return }
+        if button.window == nil, attempt < 12 {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(50))
+                self?.showPopover(attempt: attempt + 1)
+            }
+            return
+        }
+        guard button.window != nil else { return }
+        passPopoverController.show(relativeTo: button)
+    }
+
+    private func rebuildContextMenu(_ menu: NSMenu) {
         let actions = StatusMenuBuilder.Actions(
             target: self,
-            openAccount: #selector(handleStatusMenuAccount(_:)),
             addAccount: #selector(addAccount),
             refreshAll: #selector(refreshAll),
-            openMainWindow: #selector(openMainWindow),
             openSettings: #selector(openSettings),
+            openAbout: #selector(openAbout),
             quit: #selector(quit)
         )
-        StatusMenuBuilder.populate(
+        StatusMenuBuilder.populateContextMenu(
             menu,
-            accounts: model.accounts,
-            loadError: model.loadError,
+            hasAccounts: !model.accounts.isEmpty,
             isRefreshingAll: model.isRefreshingAll,
-            hidesPersonalInformation: settings.isPersonalInformationHidden,
-            refreshStateFor: { [model] in model.refreshState(for: $0) },
-            nextAutoRefreshFor: { [model] in model.nextAutoRefreshDate(for: $0) },
             actions: actions
         )
     }
 
-    private func presentDocument(_ document: BundledDocument) {
-        selectedDocument = document
-        activateAsRegularApp()
-        documentWindowPresenter.present()
-        dockPolicyController.update()
-    }
-
-    private func handleModelChange(_ change: ModelChange) {
-        if mainWindowController.isVisible {
-            mainWindowController.apply(change)
+    private func handleModelChange() {
+        passPopoverController.reload()
+        if isContextMenuOpen {
+            rebuildContextMenu(contextMenu)
         }
-        if isStatusMenuOpen {
-            rebuildStatusMenu(statusMenu)
-        }
-    }
-
-    private func reloadAllViews() {
-        if mainWindowController.isVisible {
-            mainWindowController.reload()
-        }
-        if isStatusMenuOpen {
-            rebuildStatusMenu(statusMenu)
-        }
-    }
-
-    @objc
-    private func handleStatusMenuAccount(_ sender: NSMenuItem) {
-        guard let accountID = sender.representedObject as? String else { return }
-        presentMainWindow(accountID: accountID)
     }
 }

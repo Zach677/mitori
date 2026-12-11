@@ -12,17 +12,19 @@ final class MainWindowUITests: MitoriUITestCase {
         let ready = require(readyRow, timeout: 10)
         XCTAssertTrue(value(of: ready).contains("12.34"), value(of: ready))
         XCTAssertTrue(element(expiredRow).exists)
-        captureScreen("main-accounts", containing: readyRow)
+        XCTAssertTrue(element(codeRow).exists)
+        captureScreen("main-accounts", containing: "main.popover")
     }
 
-    func testStatusMenuListsAccountsAndOpensSettings() throws {
-        openStatusMenu()
+    func testContextMenuListsCoreActionsAndOpensSettings() throws {
+        openContextMenu()
 
-        XCTAssertTrue(require(readyMenuItem).exists)
-        XCTAssertTrue(require(expiredMenuItem).exists)
+        XCTAssertTrue(require("menu.refresh-all").exists)
         XCTAssertTrue(require("menu.add-account").exists)
-        XCTAssertFalse(element("menu.hide-personal-info").exists)
-        captureScreen("status-menu", containing: readyMenuItem)
+        XCTAssertTrue(require("menu.settings").exists)
+        XCTAssertTrue(require("menu.about").exists)
+        XCTAssertTrue(require("menu.quit").exists)
+        captureScreen("status-menu", containing: "menu.settings")
 
         require("menu.settings").click()
         XCTAssertTrue(require("settings.auto-refresh").exists)
@@ -30,8 +32,7 @@ final class MainWindowUITests: MitoriUITestCase {
 
     func testManualRefreshShowsNewBalance() throws {
         let ready = require(readyRow, timeout: 10)
-        ready.click()
-        require("main.refresh").click()
+        require("account-detail.refresh").click()
 
         let updated = require("account-detail.updated")
         XCTAssertTrue(waitUntil(updated, valueContains: "Refreshing"), value(of: updated))
@@ -46,7 +47,7 @@ final class MainWindowUITests: MitoriUITestCase {
         expired.click()
         XCTAssertFalse(value(of: expired).contains("Session expired"))
 
-        require("main.refresh").click()
+        require("account-detail.refresh").click()
 
         XCTAssertTrue(waitUntil(expired, valueContains: "Session expired"), value(of: expired))
         let issue = require("account-detail.issue")
@@ -54,26 +55,23 @@ final class MainWindowUITests: MitoriUITestCase {
         // The other account keeps its balance and shows no failure (I-10).
         XCTAssertFalse(value(of: element(readyRow)).contains("expired"))
         captureScreen("main-failure", containing: "account-detail.issue")
-
-        openStatusMenu()
-        XCTAssertTrue(require(expiredMenuItem).exists)
-        captureScreen("status-menu-issues", containing: expiredMenuItem)
-        app.typeKey(.escape, modifierFlags: [])
     }
 
     func testRefreshAllUpdatesEveryAccount() throws {
-        let ready = require(readyRow, timeout: 10)
-        openStatusMenu()
+        _ = require(readyRow, timeout: 10)
+        openContextMenu()
         require("menu.refresh-all").click()
 
+        toggleStatusPopover()
+        let ready = require(readyRow, timeout: 10)
         // Each fixture refresh takes 2 s.
         XCTAssertTrue(waitUntil(ready, valueContains: "42.00", timeout: 15), value(of: ready))
         XCTAssertTrue(waitUntil(element(expiredRow), valueContains: "Session expired", timeout: 15))
     }
 
-    func testAppMenuOpensAboutPanel() throws {
+    func testContextMenuOpensAboutPanel() throws {
         _ = require(readyRow, timeout: 10)
-        app.menuBars.menuBarItems["Mitori"].click()
+        openContextMenu()
         require("menu.about").click()
 
         let version = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Version'")).firstMatch

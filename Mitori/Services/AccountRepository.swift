@@ -79,6 +79,12 @@ actor AccountRepository {
             // the commit, because the stored secret can be good and a rollback would delete it.
             previousSecret = nil
         }
+        let latestDisk = try await accountStore.loadAccounts().first(where: { $0.id == accountID })
+        var metaToCommit = result.meta
+        if let latestDisk {
+            metaToCommit.isAutoRefreshEnabled = latestDisk.isAutoRefreshEnabled
+        }
+
         guard respectingCancellation else {
             try await secretStore.save(
                 result.secret,
@@ -86,7 +92,7 @@ actor AccountRepository {
                 allowsAuthenticationUI: allowsAuthenticationUI
             )
             do {
-                return try await accountStore.upsert(result.meta)
+                return try await accountStore.upsert(metaToCommit)
             } catch {
                 try await restoreSecret(
                     previousSecret,
@@ -98,7 +104,6 @@ actor AccountRepository {
             }
         }
 
-        let previousMeta = try await accountStore.loadAccounts().first(where: { $0.id == accountID })
         try Task.checkCancellation()
         var didSaveSecret = false
         var didUpsertMeta = false
@@ -110,13 +115,13 @@ actor AccountRepository {
             )
             didSaveSecret = true
             try Task.checkCancellation()
-            let accounts = try await accountStore.upsert(result.meta)
+            let accounts = try await accountStore.upsert(metaToCommit)
             didUpsertMeta = true
             try Task.checkCancellation()
             return accounts
         } catch {
             try await restoreCommit(
-                previousMeta: didUpsertMeta ? previousMeta : nil,
+                previousMeta: didUpsertMeta ? latestDisk : nil,
                 restoreMeta: didUpsertMeta,
                 previousSecret: previousSecret,
                 restoreSecret: didSaveSecret,
@@ -126,6 +131,10 @@ actor AccountRepository {
             )
             throw error
         }
+    }
+
+    func reorderAccounts(orderedIDs: [String]) async throws -> [StoredAccountMeta] {
+        try await accountStore.reorderAccounts(orderedIDs: orderedIDs)
     }
 
     func deleteAccount(id: String) async throws -> [StoredAccountMeta] {

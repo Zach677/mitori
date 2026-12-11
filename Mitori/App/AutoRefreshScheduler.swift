@@ -10,13 +10,16 @@ import Foundation
 
 @MainActor
 final class AutoRefreshScheduler {
-    private static let deferredRetryInterval: TimeInterval = 60
+    static let deferredRetryInterval: TimeInterval = 60
 
     private let now: () -> Date
     private let nextFireDate: @MainActor () -> Date?
+    private let shouldRefreshOnWake: @MainActor () -> Bool
+    private let wakeDeferralInterval: @MainActor () -> TimeInterval
     private let onTick: @MainActor @Sendable () async -> Void
     private var timer: Timer?
     private var activeTickTask: Task<Void, Never>?
+    private var wakeDeferredUntil: Date?
     private var workspaceObservers: [NSObjectProtocol] = []
     private var distributedObservers: [NSObjectProtocol] = []
     private var isRunning = false
@@ -25,10 +28,14 @@ final class AutoRefreshScheduler {
     init(
         now: @escaping () -> Date = Date.init,
         nextFireDate: @escaping @MainActor () -> Date?,
+        shouldRefreshOnWake: @escaping @MainActor () -> Bool = { true },
+        wakeDeferralInterval: @escaping @MainActor () -> TimeInterval = { AutoRefreshScheduler.deferredRetryInterval },
         onTick: @escaping @MainActor @Sendable () async -> Void
     ) {
         self.now = now
         self.nextFireDate = nextFireDate
+        self.shouldRefreshOnWake = shouldRefreshOnWake
+        self.wakeDeferralInterval = wakeDeferralInterval
         self.onTick = onTick
     }
 
@@ -41,6 +48,7 @@ final class AutoRefreshScheduler {
 
     func stop() {
         isRunning = false
+        wakeDeferredUntil = nil
         timer?.invalidate()
         timer = nil
         activeTickTask?.cancel()
@@ -53,13 +61,19 @@ final class AutoRefreshScheduler {
         timer?.invalidate()
         timer = nil
 
+        if shouldRefreshOnWake() {
+            wakeDeferredUntil = nil
+        }
+
         guard activeTickTask == nil else { return }
         guard let fireDate = nextFireDate() else { return }
-        scheduleTimer(delay: max(0, fireDate.timeIntervalSince(now())))
+        let effectiveFireDate = max(fireDate, wakeDeferredUntil ?? .distantPast)
+        scheduleTimer(delay: max(0, effectiveFireDate.timeIntervalSince(now())))
     }
 
     func triggerTick() {
         guard activeTickTask == nil else { return }
+        wakeDeferredUntil = nil
         timer?.invalidate()
         timer = nil
 
@@ -134,10 +148,17 @@ final class AutoRefreshScheduler {
         distributedObservers.removeAll()
     }
 
-    private func handleSystemWake() {
+    func handleSystemWake() {
         guard isRunning else { return }
         if let fireDate = nextFireDate(), fireDate <= now() {
-            triggerTick()
+            if shouldRefreshOnWake() {
+                wakeDeferredUntil = nil
+                triggerTick()
+            } else {
+                let deferral = max(Self.deferredRetryInterval, wakeDeferralInterval())
+                wakeDeferredUntil = now().addingTimeInterval(deferral)
+                reschedule()
+            }
         } else {
             reschedule()
         }
