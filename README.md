@@ -18,6 +18,10 @@
 
 Mitori is a native macOS menu bar app for checking store credit across multiple Apple IDs. It supports two-factor authentication, automatic refresh, and session recovery without making you sign in again from scratch.
 
+<p align="center">
+  <img src="docs/assets/pass-stack-preview.png" width="760" alt="Mitori Pass Stack popover in light and dark mode">
+</p>
+
 ## Install
 
 Mitori needs macOS 14 or later.
@@ -40,11 +44,11 @@ shasum -a 256 -c Mitori-<version>.dmg.sha256
 
 ## Highlights
 
-- Sign in with two-factor authentication and recover expired sessions.
-- Refresh manually at any time, or in the background for accounts with a probe app. Background refresh never sends your password.
-- Hide account names, email addresses, Apple IDs, and device IDs in the UI.
-- Reveal complete account identifiers on hover and copy them with one click.
-- Open Mitori automatically when you log in.
+- View all Apple ID balances in a pure AppKit Pass Stack popover with light and dark appearances, and drag passes to set your preferred order.
+- Sign in with two-factor authentication, update a changed password on reauthentication, and recover expired sessions without recreating accounts.
+- Refresh manually at any time, or in the background per account with a probe app, configurable 1h to 24h intervals, and optional wake/open triggers. Background refresh never sends your password.
+- Hide account names, email addresses, Apple IDs, and device IDs with one toggle, or copy identifiers from any pass in one click.
+- Stay out of the Dock by default and open Mitori automatically when you log in.
 
 ## Add an account
 
@@ -52,7 +56,7 @@ You need an Apple ID email and password, and a two-factor authentication code wh
 
 After sign-in, Mitori reads store credit from Apple's login response. When you refresh an account, Mitori reuses the session, or signs in again silently when needed.
 
-You can pick an app this Apple ID already owns as a probe app. Automatic refresh needs a probe app: it checks the balance with the stored session and never sends your password. Accounts without a probe app refresh only when you ask. If the session expires, automatic refresh pauses for that account until you refresh it manually. Add or change the probe app later from the main window.
+You can pick an app this Apple ID already owns as a probe app. Automatic refresh needs a probe app: it checks the balance with the stored session and never sends your password. Accounts without a probe app refresh only when you ask. If the session expires, automatic refresh pauses for that account until you refresh it manually. Add or change the probe app later from the back of an account pass.
 
 ## Privacy
 
@@ -63,7 +67,7 @@ Mitori has no backend. Account traffic goes directly to Apple, and your data sta
 - Apple receives a device identifier with each sign-in and balance request. For a new account, it is the hardware address of this Mac's primary network interface.
 - Automatic refresh pauses while the screen is locked.
 
-The [Privacy Policy](https://zaxh.org/mitori/privacy) is also available under **Settings > About**.
+The [Privacy Policy](https://zaxh.org/mitori/privacy) is also available from the bottom of **Settings**.
 
 ## Build from source
 
@@ -86,7 +90,7 @@ To work in Xcode, open `Mitori.xcodeproj`.
 
 - Apple ID login, two-factor authentication, and session management live in `Mitori/AppleStore/`, ported from [ApplePackage](https://github.com/Zach677/ApplePackage). All Apple Store requests use one URLSession transport that validates every redirect against an Apple host allowlist. Mitori has no third-party Swift package dependencies.
 - Store credit comes from Apple's sign-in response. For an account with a probe app, a refresh sends a `volumeStoreDownloadProduct` request for that app and reads store credit from the response.
-- A single due-date timer wakes Mitori when the next account with a probe app is due (and on system wake or screen unlock). The default interval is one hour, the minimum is 15 minutes, and failed requests back off before retrying.
+- A single due-date timer wakes Mitori when the next account with a probe app is due (with optional wake/unlock and refresh-on-open triggers). Settings offers 1h, 3h, 6h, 12h, and 24h intervals (default 1h; existing preferences below 1h keep a 15-minute floor until changed), and failed requests back off before retrying.
 - Releases use the Hardened Runtime and include both `arm64` and `x86_64` slices. The Intel build is verified but has not been tested on Intel hardware.
 
 </details>

@@ -2,6 +2,16 @@
 
 All notable changes to Mitori are documented in this file.
 
+## 0.4.0 - 2026-12-11
+
+- Replaced the main window, standalone Settings window, and account list menu with a pure AppKit Pass Stack popover in light Porcelain and dark Obsidian appearances, with a compact right-click status menu.
+- Drag passes in the stack to reorder accounts (saved across launches), click any pass to focus it, and flip the active pass to inspect details, copy Apple ID or Device ID, change the background refresh app, sign in again, or remove the account.
+- Moved Settings, Open Source Licenses, Add Account, Sign In Again, Choose Background Refresh App, and Remove Account inline inside the popover, keeping credential forms open while you switch apps for a 2FA code.
+- Redesigned Background Refresh settings with 1h, 3h, 6h, 12h, and 24h intervals, a live next-check readiness summary, wake/unlock and refresh-on-open toggles, per-account auto-refresh chips, and a Hide Dock icon toggle.
+- Sign In Again now accepts a new Apple ID password, starting with clean cookies while preserving the stored device identifier and updating the Keychain only after Apple accepts sign-in.
+- Missing or unowned probe apps now surface a dedicated background-app issue instead of a generic balance error, and cards display the probe app name alongside refresh freshness.
+- Replaced the macOS app icon with a new layered Icon Composer design supporting light and dark appearances.
+
 ## 0.3.2 - 2026-11-20
 
 - Automatic refresh now runs while the screen is unlocked. Previously, macOS's missing lock-screen key kept background refreshes paused.
